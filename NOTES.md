@@ -1,0 +1,188 @@
+# JavaScript & API Notes
+
+Quick-reference notes from my coding sessions. Add new concepts as they come up.
+
+## Array methods
+
+| Method | Returns | If there's no match | Used in |
+|---|---|---|---|
+| `filter` | A new array of every matching item | An empty array `[]` | `GET /applications?status=` |
+| `find` | The first matching item itself | `undefined` | `GET`/`PATCH /applications/:id` |
+| `findIndex` | The position (index) of the first match | `-1` | `DELETE /applications/:id` |
+| `includes` | `true` or `false` | `false` | Status validation |
+| `push` | Adds an item to the end | n/a | `POST /applications` |
+| `unshift` | Adds an item to the beginning | n/a | Not used yet |
+| `splice(index, count)` | Removes `count` items starting at `index`. `splice(index, 0, item)` inserts `item` at `index` | n/a | `DELETE /applications/:id` |
+| `join(separator)` | All items combined into one string | n/a | Error message listing valid statuses |
+
+How to remember them:
+- **filter**: give me all of them
+- **find**: give me the first one
+- **findIndex**: where is it?
+- **includes**: is it in there?
+
+In TypeScript, for an `Application[]` list: `filter` returns `Application[]`, `find` returns `Application | undefined`, `findIndex` returns `number`, and `includes` returns `boolean`.
+
+## HTTP status codes
+
+- **2xx**: it worked
+- **4xx**: the request was wrong (the client's fault)
+- **5xx**: the server broke (your code's fault)
+
+| Code | Name | When it's used |
+|---|---|---|
+| 200 | OK | Normal success (GET, PATCH). Express sends this by default. |
+| 201 | Created | Something new was made (POST) |
+| 204 | No Content | It worked, nothing to send back (DELETE) |
+| 400 | Bad Request | Invalid data, like failed validation |
+| 401 | Unauthorized | Not logged in ("who are you?") |
+| 403 | Forbidden | Logged in, but not allowed ("I know who you are, and no") |
+| 404 | Not Found | The thing doesn't exist |
+| 500 | Internal Server Error | The server crashed or hit a bug |
+
+## HTTP methods
+
+- **GET**: read data
+- **POST**: create something new
+- **PATCH**: change only the fields you send
+- **PUT**: replace the whole item
+- **DELETE**: remove it
+
+## Where request data lives
+
+- `req.params`: values in the path, like the `1` in `/applications/1`. Identifies which item.
+- `req.query`: values after `?`, like `?status=applied`. Optional filters and sorting.
+- `req.body`: data sent in the body, usually JSON. Needs `express.json()`.
+- `req.headers`: extra info about the request, like `Content-Type`.
+
+All params and query values arrive as text, so convert numbers with `Number()`.
+
+## Operators
+
+- `===` checks value and type. `==` converts types first, which causes surprises (`"" == 0` is `true`). Always use `===`.
+- `!value` is `true` when the value is falsy (see below).
+- `a || b` uses `a` if it has a value, otherwise `b`. Treats `0` and `""` as missing.
+- `a ?? b` only falls back when `a` is `undefined` or `null`. Better for numbers where 0 is valid.
+- `a && b` is true only when both are true.
+- Spaces around a dot don't matter: `res.status(400). json(...)` works, but `.json` reads cleaner.
+
+## Numbers and NaN
+
+- `Number("12")` is `12`. `Number("abc")` and `Number("12abc")` are `NaN`. `Number("")` is `0`.
+- `NaN` is never equal to anything, not even itself: `NaN === NaN` is `false`. Check it with `Number.isNaN(x)`.
+- `Number.isInteger(x)` is `true` only for whole numbers. It's `false` for `1.5` and `NaN`.
+- The six falsy values: `false`, `0`, `""`, `null`, `undefined`, `NaN`. Everything else is truthy, so `!NaN` is `true`.
+- Valid id check: `if (id <= 0 || !Number.isInteger(id))` then send 400.
+
+## const vs as const
+
+- `const` stops **reassigning** the variable: `fruits = ["banana"]` is an error.
+- It does not stop **changing the contents**: `fruits.push("banana")` works.
+- `as const` locks the contents too, and makes TypeScript keep the exact values, so a type can be built from them.
+- Picture: `const` sticks the label to the box; `as const` seals the box.
+
+## TypeScript types
+
+- `type Application = { id: number; company: string; ... }` describes an object's shape. `Application[]` is a list of them.
+- Union type: `"applied" | "offer"` allows only those values.
+- `const STATUSES = [...] as const` plus `type Status = (typeof STATUSES)[number]` builds the type from the array, so the list lives in one place.
+- Types disappear at runtime. They check your code, not incoming data, so you still need validation.
+- `req.body` has type `any`, so TypeScript won't catch bad input from requests.
+- Name an unused parameter with an underscore, like `_req`.
+
+## Named vs default exports
+
+| | Named export | Default export |
+|---|---|---|
+| Export | `export const pool = ...` | `export default pool` |
+| Import | `import { pool } from "./db.js"` | `import pool from "./db.js"` |
+| Per file | As many as you like | Only one |
+| Name when importing | Must match exactly | Any name you choose |
+
+- Mixing them up gives the error "does not provide an export named default".
+- One file can have both: `import express, { Request } from "express"`.
+- Imports use `.js` even for `.ts` files when `"type": "module"` is set.
+
+## async, await and Promises
+
+- A **Promise** is a receipt for a value that isn't ready yet, like a database result.
+- `await` waits for the real value instead of the receipt. Without it, `result.rows` is `undefined`.
+- `await` only works inside an `async` function.
+- Waiting pauses only that route, not the whole server, so Node can handle other requests meanwhile.
+
+## Node vs Java threading
+
+- **Java (classic):** one thread per request. A thread waiting on the database just sits there. Many threads use more memory.
+- **Node:** one thread runs your JavaScript. Waiting (database, network, files) is handed off, and Node handles other requests meanwhile. This is the **event loop**.
+- Event loop: Node runs one piece of code at a time. Only when it finishes, or hits an `await`, does Node pick up the next task. A long loop with no `await` never lets go, so every other request waits.
+- Works well because web servers mostly **wait** on I/O rather than compute.
+- Weak spot: heavy CPU work blocks everything. Use worker threads or a separate service.
+- Big apps scale by running **many Node processes** (one per CPU core, many servers) behind a load balancer.
+- Java 21's virtual threads borrow the same idea: cheap waiting instead of one heavy thread each.
+
+## Postgres and SQL
+
+- `SERIAL PRIMARY KEY`: an id that counts up automatically. Deleted ids are never reused.
+- `NOT NULL` and `DEFAULT` enforce rules in the database itself.
+- Rows have no fixed order. Use `ORDER BY` when order matters.
+- Keywords and unquoted names aren't case-sensitive. Values in quotes are.
+- In psql, every query needs a `;`. Ctrl+C clears a half-typed query.
+- `INSERT` matches values to columns by position, so check the order.
+- A `TEXT` value can hold up to about 1 GB. For a smaller limit, use `VARCHAR(n)`, like `VARCHAR(100)`.
+- Postgres stores each column in its own binary form (an integer takes 4 bytes). Text is only how values travel to your app.
+
+## psql commands
+
+- `psql job_tracker`: connect to the database.
+- `\dt`: list tables.
+- `\d applications`: show a table's columns, types, defaults and constraints.
+- `\q`: quit.
+
+## Using Postgres from Node
+
+- `pool` keeps open connections to Postgres and reuses them.
+- `pool.query(sql, [values])` returns a result object. The data is in `result.rows`, which is always a list.
+- No match: `result.rows.length === 0`. One item: `result.rows[0]`.
+- INSERT, UPDATE and DELETE return no rows by default, only `rowCount`. Add `RETURNING *` to get the affected row back.
+- **Never join request values into SQL strings (SQL injection).** Use placeholders: `WHERE id = $1` with `[id]`.
+- Result object fields: `command` (which SQL ran), `rowCount` (rows touched), `rows` (the data), `fields` (column info). Anything starting with `_` is internal to the pg library.
+- `format: 'text'` means the value travelled as text; pg converts it (id becomes a number). `dataTypeSize: -1` means variable length.
+
+## Express Router
+
+- `express.Router()` is a mini app: add routes with `router.get`, `router.post`, like `app.get`.
+- It doesn't start a server or listen on a port by itself.
+- Plug it into the main app with `app.use(router)`.
+- Used to split routes into separate files instead of one big `index.ts`.
+- Picture: `app` is the restaurant; a router is one section of the menu.
+
+## Scaling terms
+
+- **CDN (Content Delivery Network):** servers around the world holding copies of static files (HTML, JS, CSS, images), so users download them from somewhere nearby. Examples: Cloudflare, CloudFront.
+- **Redis:** a very fast in-memory database, mostly used as a cache.
+- **Object storage (e.g. Amazon S3):** where big files like photos and videos live. The database only stores the file's address and details.
+- **Load balancer:** sends each request to one of many identical server copies.
+- **Queue:** a waiting list for slow jobs, handled by separate worker programs.
+
+## Git
+
+- `git status`: see what changed.
+- `git add .`: stage everything.
+- `git commit -m "message"`: save a snapshot.
+- `git push`: upload commits to GitHub.
+- `git log`: list past commits.
+- `.gitignore`: files git should skip, like `node_modules`.
+
+## Troubleshooting
+
+- "Configure user.name and user.email": run `git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"` once, then commit again.
+- `ECONNREFUSED` on port 5432 means Postgres isn't running. Open Postgres.app.
+- `pg_isready` checks whether Postgres is accepting connections.
+- A 500 error means the server hit a bug. Check the server terminal for details.
+
+## Rules of thumb
+
+- Each request gets exactly one response. When you send a response in the middle of a function, put `return` in front of it.
+- Check from the most basic problem to the most specific: first "is it there?", then "is it a valid value?"
+- Put specific routes above general ones, since the first match wins.
+- `express.json()` must come before the routes that use `req.body`.

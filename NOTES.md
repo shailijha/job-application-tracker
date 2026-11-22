@@ -57,6 +57,12 @@ In TypeScript, for an `Application[]` list: `filter` returns `Application[]`, `f
 
 All params and query values arrive as text, so convert numbers with `Number()`.
 
+A query value that isn't in the URL is `undefined`. Express doesn't fill in a default, so your code has to handle "not given" separately from "given but invalid".
+- `/applications`: `req.query.status` is `undefined` (not in the URL).
+- `/applications?status=`: `req.query.status` is `""` (there, but empty).
+
+Routes match the path only. The `?...` part isn't in the route string, so `/applications?status=offer` uses `app.get("/applications", ...)`. Path values like ids need `:id` in the route; query values don't.
+
 ## Operators
 
 - `===` checks value and type. `==` converts types first, which causes surprises (`"" == 0` is `true`). Always use `===`.
@@ -64,6 +70,7 @@ All params and query values arrive as text, so convert numbers with `Number()`.
 - `a || b` uses `a` if it has a value, otherwise `b`. Treats `0` and `""` as missing.
 - `a ?? b` only falls back when `a` is `undefined` or `null`. Better for numbers where 0 is valid.
 - `a && b` is true only when both are true.
+- `a?.b` (optional chaining): if `a` is `undefined` or `null`, stop and give `undefined` instead of crashing. Example: `req.query.status?.toString()` is `undefined` when there's no status.
 - Spaces around a dot don't matter: `res.status(400). json(...)` works, but `.json` reads cleaner.
 
 ## Numbers and NaN
@@ -89,6 +96,12 @@ All params and query values arrive as text, so convert numbers with `Number()`.
 - Types disappear at runtime. They check your code, not incoming data, so you still need validation.
 - `req.body` has type `any`, so TypeScript won't catch bad input from requests.
 - Name an unused parameter with an underscore, like `_req`.
+- On an `as const` array, `includes` only accepts the exact listed values, so passing a plain `string` is a type error ("not assignable"). The code would still work when it runs; it's only TypeScript being strict. With `req.body` (type `any`) the error doesn't show, since `any` skips checks.
+  - Fix: `(applicationStatus as readonly string[]).includes(status)`. `as` changes only how TypeScript sees the value, not the value itself.
+  - `as const` also makes the array `readonly`, so the type after `as` must say `readonly` too. Write it as `readonly string[]`: no brackets, no second `as`.
+  - Use lowercase `string`, not `String` (that's a different, object type).
+- Express `req.query.status` is not guaranteed to be a string: it can be `string`, `ParsedQs`, or `(string | ParsedQs)[]`. Check `typeof status === "string"` before passing it to a function that accepts only the valid status strings.
+- Calling `.toString()` does not narrow a general `string` into a valid status. It also does not make an array or parsed query object meaningful as a status; validation still decides whether the value is allowed.
 
 ## Named vs default exports
 
@@ -186,3 +199,4 @@ All params and query values arrive as text, so convert numbers with `Number()`.
 - Check from the most basic problem to the most specific: first "is it there?", then "is it a valid value?"
 - Put specific routes above general ones, since the first match wins.
 - `express.json()` must come before the routes that use `req.body`.
+- Always use braces on `if`, even for one line. Without them, a second line added later runs every time, even though it looks like it's inside.

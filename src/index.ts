@@ -9,7 +9,15 @@ app.get("/health", (req, res) => {
   res.json({ status: "OK" });
 })
 
-app.get("/applications", async (_req, res) => {
+app.get("/applications", async (req, res) => {
+    const reqStatus = req.query.status?.toString();
+    if(reqStatus) {
+        if(!(applicationStatus as readonly string[]).includes(reqStatus)) {
+            return res.status(400).json({ error: "Application status was not found, please give a valid status" });
+        }
+        const result = await pool.query("SELECT * FROM applications WHERE status = $1 ORDER BY id", [reqStatus]);
+        return res.json(result.rows);
+    }
     const result = await pool.query("SELECT * FROM applications ORDER BY id");
     res.json(result.rows);
 })

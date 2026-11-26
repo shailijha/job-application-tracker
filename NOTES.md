@@ -161,11 +161,25 @@ Routes match the path only. The `?...` part isn't in the route string, so `/appl
 - Result object fields: `command` (which SQL ran), `rowCount` (rows touched), `rows` (the data), `fields` (column info). Anything starting with `_` is internal to the pg library.
 - `format: 'text'` means the value travelled as text; pg converts it (id becomes a number). `dataTypeSize: -1` means variable length.
 
+## app.use()
+
+- `app.use(fn)` with no path runs for every request (e.g. `express.json()` fills `req.body`).
+- `app.use("/path", router)` runs only for paths that **start with** `/path`, for **any** method.
+- `app.get("/path")` is stricter: GET only, exact path.
+- Runs top to bottom, so `express.json()` goes before routes that read `req.body`.
+- A request keeps going down the list until something sends a response. If no route inside a router matches, the router hands it back (`next()`) and Express carries on with the next line in `index.ts`.
+
 ## Express Router
 
 - `express.Router()` is a mini app: add routes with `router.get`, `router.post`, like `app.get`.
 - It doesn't start a server or listen on a port by itself.
+- `express()` makes a whole app (the restaurant). `express.Router()` makes a router (one menu section). Easy to mix up.
 - Plug it into the main app with `app.use(router)`.
+- Mount it at a path with `app.use("/applications", router)`. Paths inside the router are then relative to that: `/applications/:id` becomes `/:id`, and `/applications` becomes `/`.
+- Request flow: `DELETE /applications/5` reaches `app`, which hands it to the router mounted at `/applications`. The router sees `/5` (the slash stays) and matches the route with the same method and path: `delete("/:id")`.
+- The router gets the whole `req` object (query, body, headers). Only the mount path is ignored when matching, so `req.query.status` still works inside the router.
+- Importing a router doesn't connect it. Until `app.use(...)` runs, Express replies with its default 404: `Cannot GET /applications`.
+- The router file runs once at startup (via `import`), which adds the routes. Requests don't re-read the file; `app` just asks the router object in memory.
 - Used to split routes into separate files instead of one big `index.ts`.
 - Picture: `app` is the restaurant; a router is one section of the menu.
 

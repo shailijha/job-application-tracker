@@ -191,6 +191,17 @@ Routes match the path only. The `?...` part isn't in the route string, so `/appl
 - **Load balancer:** sends each request to one of many identical server copies.
 - **Queue:** a waiting list for slow jobs, handled by separate worker programs.
 
+## Environment variables (.env)
+
+- `.env` holds settings and secrets (like `DATABASE_URL`) outside the code. Format: `NAME=value`, one per line. Add it to `.gitignore`.
+- Code reads them from `process.env`, e.g. `process.env.DATABASE_URL`.
+- Node doesn't load `.env` by itself. Start with `npx tsx watch --env-file=.env src/index.ts`.
+- Picture: the code is a letter template, `.env` is the sticky note with the real name.
+- They belong to the operating system, not Node (e.g. `HOME`, `USER`; try `echo $USER`). Node just exposes them as `process.env`.
+- Ways to set them: before a command (`PORT=4000 npx tsx ...`), a `.env` file, or the hosting site's settings when deployed.
+- Values are always strings (or `undefined`): `PORT=4000` gives `"4000"`.
+- Same code, different settings per place: local database on your laptop, real one when deployed.
+
 ## Git
 
 - `git status`: see what changed.
@@ -200,11 +211,17 @@ Routes match the path only. The `?...` part isn't in the route string, so `/appl
 - `git log`: list past commits.
 - `.gitignore`: files git should skip, like `node_modules`.
 
+## npm scripts
+
+- Shortcuts saved in `package.json` under `"scripts"`. Run with `npm run <name>`, e.g. `npm run dev`.
+- `npx` isn't needed inside a script: npm already finds tools installed in the project, like `tsx`.
+
 ## Troubleshooting
 
 - "Configure user.name and user.email": run `git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"` once, then commit again.
 - `ECONNREFUSED` on port 5432 means Postgres isn't running. Open Postgres.app.
 - `pg_isready` checks whether Postgres is accepting connections.
+- `relation "applications" does not exist`: connected to the wrong database (often `.env` wasn't loaded, so `pg` fell back to a database named after your Mac user). "Relation" means table.
 - A 500 error means the server hit a bug. Check the server terminal for details.
 
 ## Rules of thumb

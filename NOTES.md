@@ -183,6 +183,7 @@ Routes match the path only. The `?...` part isn't in the route string, so `/appl
 - Used to split routes into separate files instead of one big `index.ts`.
 - Picture: `app` is the restaurant; a router is one section of the menu.
 - Mounting, restaurant version: the router is a kitchen station (say, the dessert station). `app.use("/applications", router)` is the host telling the floor "all `/applications` orders go to that station". Without that line the station exists, but no orders ever reach it.
+- `express()` builds the restaurant: an empty building, no menu, doors locked. `app.get`/`app.use` set it up. `app.listen(port)` unlocks the doors at an address (the port) so customers (requests) can come in.
 - `app.use(express.json())` (no path) is the waiter who writes every order out clearly before any station sees it. That's why it goes before the router.
 - Only put routes in a router if they share its topic. `/health` is about the whole server, so it stays on `app`. Inside the `/applications` router it would become `/applications/health`.
 
@@ -190,6 +191,13 @@ Routes match the path only. The `?...` part isn't in the route string, so `/appl
 
 - A tiny route that answers "is the server alive?". Hosting sites, load balancers and monitoring tools call it every few seconds and restart or stop sending traffic to a server that doesn't answer.
 - Picture: tapping someone on the shoulder and asking "you awake?".
+
+## Splitting app.ts and index.ts (for tests)
+
+- `app.ts` builds and sets up `app` and exports it. `index.ts` imports it and calls `app.listen(...)`.
+- Why: importing a file runs all of it. If `listen` were in the same file, every test that imports `app` would also open port 3000.
+- Problems that causes: `EADDRINUSE` (port already in use) if `npm run dev` is already running, and tests that never finish because the server keeps running.
+- Supertest takes `app` and opens it on a temporary free port for each test, then closes it. Restaurant picture: a private tasting with the doors to the public kept locked.
 
 ## Scaling terms
 

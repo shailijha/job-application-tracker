@@ -182,6 +182,14 @@ Routes match the path only. The `?...` part isn't in the route string, so `/appl
 - The router file runs once at startup (via `import`), which adds the routes. Requests don't re-read the file; `app` just asks the router object in memory.
 - Used to split routes into separate files instead of one big `index.ts`.
 - Picture: `app` is the restaurant; a router is one section of the menu.
+- Mounting, restaurant version: the router is a kitchen station (say, the dessert station). `app.use("/applications", router)` is the host telling the floor "all `/applications` orders go to that station". Without that line the station exists, but no orders ever reach it.
+- `app.use(express.json())` (no path) is the waiter who writes every order out clearly before any station sees it. That's why it goes before the router.
+- Only put routes in a router if they share its topic. `/health` is about the whole server, so it stays on `app`. Inside the `/applications` router it would become `/applications/health`.
+
+## Health check (`GET /health`)
+
+- A tiny route that answers "is the server alive?". Hosting sites, load balancers and monitoring tools call it every few seconds and restart or stop sending traffic to a server that doesn't answer.
+- Picture: tapping someone on the shoulder and asking "you awake?".
 
 ## Scaling terms
 
